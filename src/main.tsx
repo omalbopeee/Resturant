@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import './style.css';
 import { OwnerGate } from './OwnerGate';
+import tapxFull from './assets/tapx-full.jpg';
 
 type Item = {
   id: string;
@@ -519,8 +520,11 @@ function App() {
             route(false);
           }}
           className="brand"
+          aria-label="TAPX Smart Menu"
         >
-          tap<span>✕</span>
+          <span className="brand-logo-pill">
+            <img src={tapxFull} alt="TAPX" className="brand-full-logo" />
+          </span>
           <small>SMART MENU</small>
         </a>
         <div className="topright">
@@ -1216,8 +1220,11 @@ function App() {
               <p>{s.note}</p>
               <small>{s.allergen}</small>
               <p>Fictional restaurant · Demo content</p>
-              <span>
-                Powered by <strong>tap✕</strong>
+              <span className="footer-powered">
+                Powered by{' '}
+                <span className="footer-tapx-pill">
+                  <img src={tapxFull} alt="TAPX" className="footer-tapx-full" />
+                </span>
               </span>
             </footer>
           </main>
