@@ -26,6 +26,7 @@ import {
   ShoppingBag,
   Minus,
   Trash2,
+  Share2,
 } from 'lucide-react';
 import './style.css';
 import { OwnerGate } from './OwnerGate';
@@ -352,6 +353,44 @@ function App() {
     );
   }
 
+  function openSocialMedia() {
+    M(
+      <>
+        <div className="modal-icon-badge social">
+          <Share2 size={24} />
+        </div>
+        <h2>Social Media</h2>
+        <p>Follow us for updates, daily specials, and photos.</p>
+        <div className="social-modal-list">
+          {s.showinstagram && (
+            <button
+              className="quicklink-btn instagram social-modal-btn"
+              onClick={() => link('instagram')}
+            >
+              <span className="quicklink-icon">
+                <Instagram size={22} />
+              </span>
+              <span className="quicklink-label">Instagram</span>
+              <ArrowRight size={17} className="social-modal-arrow" />
+            </button>
+          )}
+          {s.showfacebook && (
+            <button
+              className="quicklink-btn facebook social-modal-btn"
+              onClick={() => link('facebook')}
+            >
+              <span className="quicklink-icon">
+                <Globe size={22} />
+              </span>
+              <span className="quicklink-label">Facebook</span>
+              <ArrowRight size={17} className="social-modal-arrow" />
+            </button>
+          )}
+        </div>
+      </>
+    );
+  }
+
   function openWifi() {
     M(
       <>
@@ -478,6 +517,23 @@ function App() {
 
   function removeFromList(itemKey: string) {
     setOrderList((prev) => prev.filter((x) => x.key !== itemKey));
+  }
+
+  function decrementItemFromCard(item: Item, e: React.MouseEvent) {
+    e.stopPropagation();
+    setOrderList((prev) => {
+      const idx = [...prev].reverse().findIndex((x) => x.itemId === item.id);
+      if (idx === -1) return prev;
+      const targetIndex = prev.length - 1 - idx;
+      const target = prev[targetIndex];
+      if (target.qty <= 1) {
+        T(`Removed ${item.name} from your list`);
+        return prev.filter((_, j) => j !== targetIndex);
+      }
+      return prev.map((x, j) =>
+        j === targetIndex ? { ...x, qty: x.qty - 1 } : x
+      );
+    });
   }
 
   const listCount = orderList.reduce((sum, x) => sum + x.qty, 0);
@@ -1196,6 +1252,7 @@ function App() {
                       .reduce((sum, x) => sum + x.qty, 0)}
                     onFav={(e) => toggleFav(i.id, e)}
                     onAdd={(e) => addToList(i, i.portions[0], e)}
+                    onRemove={(e) => decrementItemFromCard(i, e)}
                     tag={
                       !i.available
                         ? 'SOLD OUT'
@@ -1296,26 +1353,15 @@ function App() {
                     <span className="quicklink-label">WhatsApp inquiry</span>
                   </button>
                 )}
-                {s.showinstagram && (
+                {(s.showinstagram || s.showfacebook) && (
                   <button
-                    className="quicklink-btn instagram"
-                    onClick={() => link('instagram')}
+                    className="quicklink-btn social"
+                    onClick={openSocialMedia}
                   >
                     <span className="quicklink-icon">
-                      <Instagram size={22} />
+                      <Share2 size={22} />
                     </span>
-                    <span className="quicklink-label">Instagram</span>
-                  </button>
-                )}
-                {s.showfacebook && (
-                  <button
-                    className="quicklink-btn facebook"
-                    onClick={() => link('facebook')}
-                  >
-                    <span className="quicklink-icon">
-                      <Globe size={22} />
-                    </span>
-                    <span className="quicklink-label">Facebook</span>
+                    <span className="quicklink-label">Social Media</span>
                   </button>
                 )}
               </div>
@@ -1567,6 +1613,7 @@ function FoodCard({
   inListQty,
   onFav,
   onAdd,
+  onRemove,
   click,
 }: {
   item: Item;
@@ -1575,6 +1622,7 @@ function FoodCard({
   inListQty: number;
   onFav: (e: React.MouseEvent) => void;
   onAdd: (e: React.MouseEvent) => void;
+  onRemove: (e: React.MouseEvent) => void;
   click: () => void;
 }) {
   const minPrice = Math.min(...i.portions.map((p) => p.price));
@@ -1651,19 +1699,41 @@ function FoodCard({
             {i.portions.length > 1 && <small>From </small>}
             {money(minPrice)}
           </div>
-          <button
-            type="button"
-            disabled={!i.available}
-            className={'add-circle-btn ' + (inListQty > 0 ? 'in-list' : '')}
-            aria-label={'Add ' + i.name + ' to list'}
-            onClick={onAdd}
-          >
-            {inListQty > 0 ? (
-              <span className="in-list-qty">{inListQty}</span>
-            ) : (
+          {inListQty > 0 ? (
+            <div
+              className="card-qty-pill"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="card-qty-btn minus"
+                aria-label={'Remove one ' + i.name}
+                onClick={onRemove}
+              >
+                <Minus size={14} />
+              </button>
+              <span className="card-qty-val">{inListQty}</span>
+              <button
+                type="button"
+                className="card-qty-btn plus"
+                disabled={!i.available}
+                aria-label={'Add one more ' + i.name}
+                onClick={onAdd}
+              >
+                <Plus size={14} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!i.available}
+              className="add-circle-btn"
+              aria-label={'Add ' + i.name + ' to list'}
+              onClick={onAdd}
+            >
               <Plus size={18} />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </div>
     </div>

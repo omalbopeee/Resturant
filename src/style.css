@@ -2200,3 +2200,70 @@ hr {
     max-height: 78vh;
   }
 }
+
+/* Inline Card Quantity Stepper */
+.food-card-footer .card-qty-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #16a34a;
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 5px;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28);
+}
+
+.card-qty-pill .card-qty-btn {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-qty-pill .card-qty-btn:hover {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.card-qty-pill .card-qty-val {
+  font-size: 13px;
+  font-weight: 800;
+  min-width: 18px;
+  padding: 0 2px;
+  text-align: center;
+  line-height: 1;
+}
+
+/* Social Media Button & Modal */
+.quicklink-btn.social .quicklink-icon {
+  background: #f3e8ff;
+  color: #9333ea;
+}
+
+.modal-icon-badge.social {
+  background: #f3e8ff;
+  color: #9333ea;
+}
+
+.social-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.social-modal-btn {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.social-modal-arrow {
+  margin-left: auto;
+  color: #777b72;
+}
