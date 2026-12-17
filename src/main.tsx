@@ -23,6 +23,9 @@ import {
   Heart,
   MessageCircle,
   Globe,
+  ShoppingBag,
+  Minus,
+  Trash2,
 } from 'lucide-react';
 import './style.css';
 import { OwnerGate } from './OwnerGate';
@@ -52,6 +55,16 @@ type Special = {
   start: string;
   end: string;
   enabled: boolean;
+};
+
+type ListItem = {
+  key: string;
+  itemId: string;
+  name: string;
+  image: string;
+  portion: string;
+  price: number;
+  qty: number;
 };
 
 const cats = [
@@ -182,6 +195,8 @@ function seed() {
       network: 'CinnamonCoast_Guest_DEMO',
       password: 'WelcomeDemo123',
       wifi: true,
+      serviceChargePct: 10,
+      discountPct: 0,
       note: 'Prices in LKR. Service charge and taxes included.',
       allergen:
         'Please confirm dietary requirements and allergens with our staff. Sample labels are fictional restaurant-entered demo data.',
@@ -234,6 +249,14 @@ function App() {
   const [showFilters, setShowFilters] = useState(false);
   const [specialIdx, setSpecialIdx] = useState(0);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [orderList, setOrderList] = useState<ListItem[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('tapx-order-list-v1') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [listOpen, setListOpen] = useState(false);
   const [modal, M] = useState<React.ReactNode>(null);
   const [toast, T] = useState('');
   const [drawer, D] = useState(false);
@@ -244,6 +267,12 @@ function App() {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tapx-order-list-v1', JSON.stringify(orderList));
+    } catch {}
+  }, [orderList]);
 
   useEffect(() => {
     if (toast) {
@@ -397,8 +426,70 @@ function App() {
   }
 
   function detail(item: Item) {
-    M(<Detail item={item} />);
+    M(
+      <Detail
+        item={item}
+        onAdd={(portion) => {
+          addToList(item, portion);
+          M(null);
+        }}
+      />
+    );
   }
+
+  function addToList(
+    item: Item,
+    portion: { name: string; price: number },
+    e?: React.MouseEvent
+  ) {
+    e?.stopPropagation();
+    if (!item.available) return;
+    const itemKey = `${item.id}:${portion.name}`;
+    setOrderList((prev) => {
+      const existing = prev.find((x) => x.key === itemKey);
+      if (existing) {
+        return prev.map((x) =>
+          x.key === itemKey ? { ...x, qty: x.qty + 1 } : x
+        );
+      }
+      return [
+        ...prev,
+        {
+          key: itemKey,
+          itemId: item.id,
+          name: item.name,
+          image: item.image,
+          portion: portion.name,
+          price: portion.price,
+          qty: 1,
+        },
+      ];
+    });
+    T(`Added ${item.name} (${portion.name}) to your list`);
+  }
+
+  function updateListQty(itemKey: string, delta: number) {
+    setOrderList((prev) =>
+      prev
+        .map((x) => (x.key === itemKey ? { ...x, qty: x.qty + delta } : x))
+        .filter((x) => x.qty > 0)
+    );
+  }
+
+  function removeFromList(itemKey: string) {
+    setOrderList((prev) => prev.filter((x) => x.key !== itemKey));
+  }
+
+  const listCount = orderList.reduce((sum, x) => sum + x.qty, 0);
+  const subtotal = orderList.reduce((sum, x) => sum + x.price * x.qty, 0);
+  const discountPct = Math.max(0, Number((s as any).discountPct ?? 0));
+  const serviceChargePct = Math.max(0, Number((s as any).serviceChargePct ?? 10));
+  const discountAmount = Math.round((subtotal * discountPct) / 100);
+  const afterDiscount = Math.max(0, subtotal - discountAmount);
+  const serviceChargeAmount = Math.round(
+    (afterDiscount * serviceChargePct) / 100
+  );
+  const grandTotal = afterDiscount + serviceChargeAmount;
 
   function toggleFav(id: string, e: React.MouseEvent) {
     e.stopPropagation();
@@ -907,6 +998,17 @@ function App() {
             </div>
 
             <div className="header-actions">
+              <button
+                className="icon-pill-btn list-header-btn"
+                aria-label="My order list"
+                onClick={() => setListOpen(true)}
+                title="My order list"
+              >
+                <ShoppingBag size={19} />
+                {listCount > 0 && (
+                  <span className="list-badge-count">{listCount}</span>
+                )}
+              </button>
               {s.wifi && (
                 <button
                   className="icon-pill-btn"
@@ -1089,7 +1191,11 @@ function App() {
                     key={i.id}
                     item={i}
                     isFav={favorites.includes(i.id)}
+                    inListQty={orderList
+                      .filter((x) => x.itemId === i.id)
+                      .reduce((sum, x) => sum + x.qty, 0)}
                     onFav={(e) => toggleFav(i.id, e)}
+                    onAdd={(e) => addToList(i, i.portions[0], e)}
                     tag={
                       !i.available
                         ? 'SOLD OUT'
@@ -1253,14 +1359,15 @@ function App() {
             </button>
             <button
               className="bottom-nav-center"
-              onClick={() =>
-                currentSpecial ? detail(currentSpecial.item) : info()
-              }
+              onClick={() => setListOpen(true)}
             >
               <span className="center-fab">
-                <Utensils size={22} />
+                <ShoppingBag size={21} />
+                {listCount > 0 && (
+                  <span className="fab-badge">{listCount}</span>
+                )}
               </span>
-              <span>Specials</span>
+              <span>My List</span>
             </button>
             <button onClick={info}>
               <Info size={20} />
@@ -1271,6 +1378,150 @@ function App() {
               <span>Owner</span>
             </button>
           </nav>
+
+          {listCount > 0 && !listOpen && (
+            <button
+              className="list-mini-bar"
+              onClick={() => setListOpen(true)}
+              aria-label="Open my order list"
+            >
+              <span className="list-mini-left">
+                <ShoppingBag size={18} />
+                <span>
+                  <b>{listCount}</b> {listCount === 1 ? 'item' : 'items'}
+                </span>
+                <span className="list-mini-sep">·</span>
+                <b>{money(grandTotal)}</b>
+              </span>
+              <span className="list-mini-cta">
+                View List <ArrowRight size={15} />
+              </span>
+            </button>
+          )}
+
+          {listOpen && (
+            <div
+              className="list-backdrop"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setListOpen(false);
+              }}
+            >
+              <aside className="order-list-panel" aria-label="My order list">
+                <div className="order-list-head">
+                  <div>
+                    <h3>My Order List</h3>
+                    <small>
+                      {listCount} {listCount === 1 ? 'item' : 'items'} selected
+                    </small>
+                  </div>
+                  <div className="order-list-head-actions">
+                    {orderList.length > 0 && (
+                      <button
+                        type="button"
+                        className="clear-list-btn"
+                        onClick={() => {
+                          setOrderList([]);
+                          T('Order list cleared');
+                        }}
+                      >
+                        Clear
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="list-close-btn"
+                      aria-label="Close order list"
+                      onClick={() => setListOpen(false)}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                </div>
+
+                {orderList.length === 0 ? (
+                  <div className="order-list-empty">
+                    <ShoppingBag size={28} />
+                    <p>Your list is empty.</p>
+                    <small>
+                      Tap <b>+</b> on any dish to build your order list and
+                      check the total.
+                    </small>
+                  </div>
+                ) : (
+                  <>
+                    <div className="order-list-items">
+                      {orderList.map((item) => (
+                        <div className="order-list-row" key={item.key}>
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            onError={fallback}
+                          />
+                          <div className="order-list-info">
+                            <b>{item.name}</b>
+                            <small>
+                              {item.portion} · {money(item.price)}
+                            </small>
+                          </div>
+                          <div className="qty-stepper">
+                            <button
+                              type="button"
+                              aria-label="Decrease quantity"
+                              onClick={() => updateListQty(item.key, -1)}
+                            >
+                              <Minus size={13} />
+                            </button>
+                            <span>{item.qty}</span>
+                            <button
+                              type="button"
+                              aria-label="Increase quantity"
+                              onClick={() => updateListQty(item.key, 1)}
+                            >
+                              <Plus size={13} />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            className="remove-item-btn"
+                            aria-label={'Remove ' + item.name}
+                            onClick={() => removeFromList(item.key)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="order-list-summary">
+                      <div className="summary-row">
+                        <span>Subtotal</span>
+                        <span>{money(subtotal)}</span>
+                      </div>
+                      {discountAmount > 0 && (
+                        <div className="summary-row discount">
+                          <span>Discount ({discountPct}%)</span>
+                          <span>− {money(discountAmount)}</span>
+                        </div>
+                      )}
+                      {serviceChargePct > 0 && (
+                        <div className="summary-row">
+                          <span>Service charge ({serviceChargePct}%)</span>
+                          <span>+ {money(serviceChargeAmount)}</span>
+                        </div>
+                      )}
+                      <div className="summary-row total">
+                        <span>Total</span>
+                        <strong>{money(grandTotal)}</strong>
+                      </div>
+                      <p className="order-list-note">
+                        Show this list to your waiter to place your order.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </aside>
+            </div>
+          )}
         </div>
       )}
 
@@ -1313,13 +1564,17 @@ function FoodCard({
   item: i,
   tag,
   isFav,
+  inListQty,
   onFav,
+  onAdd,
   click,
 }: {
   item: Item;
   tag: string;
   isFav: boolean;
+  inListQty: number;
   onFav: (e: React.MouseEvent) => void;
+  onAdd: (e: React.MouseEvent) => void;
   click: () => void;
 }) {
   const minPrice = Math.min(...i.portions.map((p) => p.price));
@@ -1396,9 +1651,19 @@ function FoodCard({
             {i.portions.length > 1 && <small>From </small>}
             {money(minPrice)}
           </div>
-          <span className="add-circle-btn" aria-hidden="true">
-            <Plus size={18} />
-          </span>
+          <button
+            type="button"
+            disabled={!i.available}
+            className={'add-circle-btn ' + (inListQty > 0 ? 'in-list' : '')}
+            aria-label={'Add ' + i.name + ' to list'}
+            onClick={onAdd}
+          >
+            {inListQty > 0 ? (
+              <span className="in-list-qty">{inListQty}</span>
+            ) : (
+              <Plus size={18} />
+            )}
+          </button>
         </div>
       </div>
     </div>
@@ -1441,7 +1706,13 @@ function FoodAdmin({ item: i, click }: { item: Item; click: () => void }) {
   );
 }
 
-function Detail({ item: i }: { item: Item }) {
+function Detail({
+  item: i,
+  onAdd,
+}: {
+  item: Item;
+  onAdd: (portion: { name: string; price: number }) => void;
+}) {
   const [p, P] = useState(0);
   return (
     <>
@@ -1469,7 +1740,18 @@ function Detail({ item: i }: { item: Item }) {
           </button>
         ))}
       </div>
-      <h2 className="detail-price">{money(i.portions[p].price)}</h2>
+      <div className="detail-add-row">
+        <h2 className="detail-price">{money(i.portions[p].price)}</h2>
+        <button
+          type="button"
+          className="primary detail-add-btn"
+          disabled={!i.available}
+          onClick={() => onAdd(i.portions[p])}
+        >
+          <Plus size={17} />{' '}
+          {i.available ? 'Add to My List' : 'Currently Sold Out'}
+        </button>
+      </div>
       <h3>Allergen information</h3>
       <p>{i.allergens}</p>
       <div className="notice">Please place your order with your waiter.</div>
@@ -1814,6 +2096,34 @@ function Settings({
       ))}
       {!links && (
         <>
+          <div className="tools">
+            <label style={{ flex: 1 }}>
+              Service charge (%)
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={(v as any).serviceChargePct ?? 10}
+                onChange={(e) =>
+                  V({ ...v, serviceChargePct: +e.target.value } as any)
+                }
+              />
+            </label>
+            <label style={{ flex: 1 }}>
+              Discount (%)
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={(v as any).discountPct ?? 0}
+                onChange={(e) =>
+                  V({ ...v, discountPct: +e.target.value } as any)
+                }
+              />
+            </label>
+          </div>
           <label className="check">
             <input
               type="checkbox"
